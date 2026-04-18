@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+enum TransactionKind {
+  INCOME
+  EXPENSE
+}
+
+enum BudgetPeriod {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+model User {
+  id                String             @id @default(cuid())
+  email             String             @unique
+  name              String?
+  passwordHash      String
+  currencyPreference String            @default("USD")
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  incomeSources     IncomeSource[]
+  expenseCategories ExpenseCategory[]
+  transactions      Transaction[]
+  budgetGoals       BudgetGoal[]
+}
+
+model IncomeSource {
+  id          String        @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+  isActive    Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([userId])
+  @@unique([userId, name])
+}
+
+model ExpenseCategory {
+  id          String        @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+  isActive    Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  budgetGoals BudgetGoal[]
+
+  @@index([userId])
+  @@unique([userId, name])
+}
+
+model Transaction {
+  id                String           @id @default(cuid())
+  userId            String
+  kind              TransactionKind
+  amount            Float
+  currency          String           @default("USD")
+  transactionDate   DateTime
+  description       String?
+  incomeSourceId    String?
+  expenseCategoryId String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  incomeSource      IncomeSource?    @relation(fields: [incomeSourceId], references: [id], onDelete: Restrict)
+  expenseCategory   ExpenseCategory? @relation(fields: [expenseCategoryId], references: [id], onDelete: Restrict)
+
+  @@index([userId, transactionDate])
+  @@index([userId, kind])
+  @@index([incomeSourceId])
+  @@index([expenseCategoryId])
+}
+
+model BudgetGoal {
+  id                String           @id @default(cuid())
+  userId            String
+  expenseCategoryId String
+  period            BudgetPeriod     @default(MONTHLY)
+  targetAmount      Float
+  warningThreshold  Int              @default(80)
+  startDate         DateTime         @default(now())
+  endDate           DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expenseCategory   ExpenseCategory  @relation(fields: [expenseCategoryId], references: [id], onDelete: Restrict)
+
+  @@index([userId, expenseCategoryId])
+}
